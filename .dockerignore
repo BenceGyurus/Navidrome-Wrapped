@@ -1,0 +1,13 @@
+.git
+.github
+.gitignore
+.DS_Store
+Dockerfile
+.dockerignore
+compose.yaml
+docker-compose.yml
+docker/
+k8s/
+LICENSE
+readme.md
+*.md

@@ -57,6 +57,47 @@ The app connects directly to your Navidrome server using the Subsonic API:
 
 *Or try the **demo mode** to see sample data without connecting to a server*
 
+## 🐳 Docker & Kubernetes
+
+Pre-built multi-arch container images (`linux/amd64`, `linux/arm64`) are published to GitHub Container Registry (`ghcr.io/bencegyurus/navidrome-wrapped`) and scanned with Trivy before publishing. The container runs unprivileged (`UID 101`) on port `8080` and works with a read-only root filesystem.
+
+### Docker
+
+```bash
+docker run -d --name navidrome-wrapped \
+  -p 8080:8080 \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+  --tmpfs /var/cache/nginx:rw,noexec,nosuid,size=32m \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  ghcr.io/bencegyurus/navidrome-wrapped:latest
+```
+
+Or using Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+Then open `http://localhost:8080`.
+
+### Kubernetes
+
+Deploy directly using the manifests in [`k8s/`](k8s/):
+
+```bash
+kubectl apply -f k8s/
+kubectl port-forward svc/navidrome-wrapped 8080:80
+```
+
+Optional Ingress and strict zero-egress NetworkPolicy templates are available in [`k8s/examples/`](k8s/examples/).
+
+### Releases & Security
+
+- Pushes to `main` and weekly scheduled runs build, Trivy-scan (CVE & misconfiguration gate), and publish `:latest` to GHCR with SLSA build provenance.
+- Version tags (`v*.*.*`) also publish a GitHub Release with static bundle tarballs, version-pinned Kubernetes manifests, CycloneDX/SPDX SBOMs, and `SHA256SUMS.txt`.
+
 ## 🛠 Skills Demonstrated
 
 This project showcases modern web development practices including:

@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: navidrome-wrapped
+  labels:
+    app.kubernetes.io/name: navidrome-wrapped
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: navidrome-wrapped
+spec:
+  rules:
+    - host: wrapped.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: navidrome-wrapped
+                port:
+                  name: http
+  # tls:
+  #   - hosts:
+  #       - wrapped.example.com
+  #     secretName: navidrome-wrapped-tls
