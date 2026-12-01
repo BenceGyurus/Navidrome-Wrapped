@@ -32,6 +32,122 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  compute-version:
+    name: Compute Semantic Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    outputs:
+      should_release: ${{ steps.semver.outputs.should_release }}
+      release_tag: ${{ steps.semver.outputs.release_tag }}
+      version: ${{ steps.semver.outputs.version }}
+      major: ${{ steps.semver.outputs.major }}
+      minor: ${{ steps.semver.outputs.minor }}
+      bump: ${{ steps.semver.outputs.bump }}
+
+    steps:
+      - name: Checkout repository with full git history
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compute next SemVer from Conventional Commits
+        id: semver
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_STR: ${{ github.ref }}
+          GITHUB_REF_NAME_STR: ${{ github.ref_name }}
+          INPUT_CREATE_RELEASE: ${{ inputs.create_release }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          should_release="false"
+          release_tag=""
+          bump="none"
+
+          if [[ "${GITHUB_REF_STR}" == refs/tags/v* ]]; then
+            release_tag="${GITHUB_REF_NAME_STR}"
+            should_release="true"
+            bump="tag"
+          elif [[ "${EVENT_NAME}" == "workflow_dispatch" && -n "${INPUT_RELEASE_TAG}" ]]; then
+            release_tag="${INPUT_RELEASE_TAG}"
+            if [[ "${release_tag}" != v* ]]; then
+              release_tag="v${release_tag}"
+            fi
+            if [[ "${INPUT_CREATE_RELEASE}" == "true" ]]; then
+              should_release="true"
+            fi
+            bump="manual"
+          elif [[ "${EVENT_NAME}" == "push" && "${GITHUB_REF_STR}" == "refs/heads/main" ]]; then
+            latest_tag="$(git tag --merged HEAD --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+            latest_tag="${latest_tag:-v0.0.0}"
+
+            head_sha="$(git rev-parse HEAD)"
+            tag_sha=""
+            if [[ "${latest_tag}" != "v0.0.0" ]]; then
+              tag_sha="$(git rev-parse "${latest_tag}^{commit}" 2>/dev/null || true)"
+            fi
+
+            head_msg="$(git log -1 --pretty=%B)"
+            if [[ -n "${tag_sha}" && "${head_sha}" == "${tag_sha}" ]]; then
+              should_release="false"
+            elif [[ "${head_msg}" == *"[skip release]"* ]]; then
+              should_release="false"
+            else
+              ver_core="${latest_tag#v}"
+              IFS='.' read -r cur_major cur_minor cur_patch <<< "${ver_core}"
+              cur_major="${cur_major:-0}"
+              cur_minor="${cur_minor:-0}"
+              cur_patch="${cur_patch:-0}"
+
+              if [[ "${latest_tag}" == "v0.0.0" ]]; then
+                log_range="HEAD"
+              else
+                log_range="${latest_tag}..HEAD"
+              fi
+
+              subjects="$(git log "${log_range}" --pretty=%s)"
+              bodies="$(git log "${log_range}" --pretty=%b)"
+
+              if echo "${subjects}" | grep -qE '^[a-z]+(\([^)]+\))?!:' || echo "${bodies}" | grep -qE '^BREAKING CHANGE:'; then
+                bump="major"
+                next_major=$((cur_major + 1))
+                next_minor=0
+                next_patch=0
+              elif echo "${subjects}" | grep -qE '^feat(\([^)]+\))?:'; then
+                bump="minor"
+                next_major="${cur_major}"
+                next_minor=$((cur_minor + 1))
+                next_patch=0
+              else
+                bump="patch"
+                next_major="${cur_major}"
+                next_minor="${cur_minor}"
+                next_patch=$((cur_patch + 1))
+              fi
+
+              release_tag="v${next_major}.${next_minor}.${next_patch}"
+              should_release="true"
+            fi
+          fi
+
+          version="${release_tag#v}"
+          major=""
+          minor=""
+          if [[ -n "${version}" ]]; then
+            IFS='.' read -r major minor _ <<< "${version}"
+          fi
+
+          echo "should_release=${should_release}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${release_tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "major=${major}" >> "$GITHUB_OUTPUT"
+          echo "minor=${minor}" >> "$GITHUB_OUTPUT"
+          echo "bump=${bump}" >> "$GITHUB_OUTPUT"
+          echo "Computed SemVer: should_release=${should_release}, release_tag=${release_tag}, bump=${bump}"
+
   lint-and-scan:
     name: Validate & Repo Security Scan
     runs-on: ubuntu-latest
@@ -204,7 +320,7 @@ jobs:
   publish-ghcr:
     name: Build & Publish Multi-Arch Image to GHCR
     runs-on: ubuntu-latest
-    needs: build-and-cve-scan
+    needs: [build-and-cve-scan, compute-version]
     if: github.event_name != 'pull_request'
     permissions:
       contents: read
@@ -226,8 +342,6 @@ jobs:
         run: |
           LOWER_REPO=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
           echo "image=ghcr.io/${LOWER_REPO}" >> "$GITHUB_OUTPUT"
-          INPUT_TAG="${{ inputs.release_tag }}"
-          echo "dispatch_version=${INPUT_TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4.4.0
@@ -254,8 +368,10 @@ jobs:
             type=semver,pattern={{major}}
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
-            type=raw,value=${{ steps.repo.outputs.dispatch_version }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') || needs.compute-version.outputs.should_release == 'true' }}
+            type=raw,value=${{ needs.compute-version.outputs.version }},enable=${{ needs.compute-version.outputs.should_release == 'true' && !startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=${{ needs.compute-version.outputs.major }}.${{ needs.compute-version.outputs.minor }},enable=${{ needs.compute-version.outputs.should_release == 'true' && !startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=${{ needs.compute-version.outputs.major }},enable=${{ needs.compute-version.outputs.should_release == 'true' && !startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Build and push multi-arch image to GHCR
         id: build
@@ -281,8 +397,8 @@ jobs:
   release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: [build-and-cve-scan, publish-ghcr]
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true && inputs.release_tag != '')
+    needs: [build-and-cve-scan, compute-version, publish-ghcr]
+    if: needs.compute-version.outputs.should_release == 'true'
     permissions:
       contents: write
 
@@ -300,17 +416,10 @@ jobs:
         env:
           IMAGE_NAME: ${{ needs.publish-ghcr.outputs.image }}
           IMAGE_DIGEST: ${{ needs.publish-ghcr.outputs.digest }}
-          INPUT_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ needs.compute-version.outputs.release_tag }}
+          VERSION: ${{ needs.compute-version.outputs.version }}
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            RELEASE_TAG="${GITHUB_REF_NAME}"
-          else
-            RELEASE_TAG="${INPUT_TAG}"
-          fi
-          VERSION="${RELEASE_TAG#v}"
-
-          echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
 
           tar -czf "release-assets/navidrome-wrapped-${VERSION}-static.tar.gz" \
             index.html manifest.json styles scripts icons screenshots LICENSE readme.md
@@ -365,7 +474,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3.0.5
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
+          tag_name: ${{ needs.compute-version.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
           body_path: release-body.md
           generate_release_notes: true
           files: release-assets/*
