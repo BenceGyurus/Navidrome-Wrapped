@@ -364,12 +364,6 @@ small {
   font-size: 0.9375rem;
 }
 
-.demo-note {
-  color: var(--cobalt);
-  font-weight: 700;
-  margin-top: 0.25rem;
-}
-
 .error-message {
   background: #fff1ee;
   color: #5c1306;

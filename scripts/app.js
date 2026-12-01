@@ -3,9 +3,7 @@ class NavidromeWrappedApp {
   constructor() {
     this.currentView = "login";
     this.stats = null;
-    this.isDemo = false;
     this.wrappedDisplay = null;
-    this.demoTimer = null;
     this.setupEventListeners();
   }
 
@@ -23,47 +21,12 @@ class NavidromeWrappedApp {
     }
 
     document
-      .getElementById("demoBtn")
-      .addEventListener("click", () => this.generateDemoWrapped());
-
-    document
       .getElementById("viewWrappedBtn")
       .addEventListener("click", () => this.showWrapped());
 
     document
       .getElementById("retryBtn")
       .addEventListener("click", () => this.showLogin());
-  }
-
-  generateDemoWrapped() {
-    if (this.demoTimer) {
-      clearInterval(this.demoTimer);
-      this.demoTimer = null;
-    }
-
-    this.isDemo = true;
-    this.setLoadingState(true);
-    this.hideSections();
-
-    let progress = 0;
-    this.demoTimer = setInterval(() => {
-      progress += 10;
-      if (progress <= 100) {
-        this.updateProgress(
-          progress,
-          "Building demo recap...",
-          "Using sample music library"
-        );
-      } else {
-        clearInterval(this.demoTimer);
-        this.demoTimer = null;
-        this.stats = window.createDemoData();
-        setTimeout(() => {
-          this.setLoadingState(false);
-          this.showResults();
-        }, 250);
-      }
-    }, 60);
   }
 
   validateInputs(serverUrl, username, password) {
@@ -96,12 +59,10 @@ class NavidromeWrappedApp {
 
   setLoadingState(loading) {
     const generateBtn = document.getElementById("generateBtn");
-    const demoBtn = document.getElementById("demoBtn");
     const btnText = generateBtn.querySelector(".btn-text");
     const btnLoading = generateBtn.querySelector(".btn-loading");
 
     generateBtn.disabled = loading;
-    if (demoBtn) demoBtn.disabled = loading;
     btnText.style.display = loading ? "none" : "inline";
     btnLoading.style.display = loading ? "block" : "none";
   }
@@ -142,7 +103,6 @@ class NavidromeWrappedApp {
         );
       }
 
-      this.isDemo = false;
       this.stats = await api.stats((percent, message, _step, details) => {
         this.updateProgress(percent, message, details);
       });
@@ -172,19 +132,8 @@ class NavidromeWrappedApp {
     userLine.appendChild(strong);
     quickStats.appendChild(userLine);
 
-    if (this.isDemo) {
-      const demoLine = document.createElement("p");
-      demoLine.className = "demo-note";
-      demoLine.textContent = "Demo mode using sample library data.";
-      quickStats.appendChild(demoLine);
-    }
-
     document.getElementById("resultsSection").style.display = "block";
-    if (!this.isDemo) {
-      saveWrap(this.stats);
-    } else {
-      localStorage.removeItem("navidrome_wrapped");
-    }
+    saveWrap(this.stats);
   }
 
   showWrapped() {
