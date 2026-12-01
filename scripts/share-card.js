@@ -10,7 +10,6 @@ async function generateShareCard() {
   const ctx = canvas.getContext("2d");
   ctx.textBaseline = "top";
 
-  // Try loading Bricolage / DM Sans if available, gracefully fall back to system sans
   const displayFont = '"Bricolage Grotesque", system-ui, -apple-system, sans-serif';
   const bodyFont = '"DM Sans", system-ui, -apple-system, sans-serif';
   try {
@@ -19,17 +18,16 @@ async function generateShareCard() {
     // Ignore font readiness errors
   }
 
-  // Ink background + chartreuse poster header block
-  ctx.fillStyle = "#0E0E10";
+  // Flat matte dark canvas + thin chartreuse accent top rule
+  ctx.fillStyle = "#0B0B0D";
   ctx.fillRect(0, 0, W, H);
-
   ctx.fillStyle = "#D2F865";
-  ctx.fillRect(0, 0, W, 380);
+  ctx.fillRect(0, 0, W, 12);
 
   const s =
     window.navidromeApp?.stats ||
     window.stats ||
-    (typeof cached !== "undefined" ? cached : {}) ||
+    (typeof loadWrap === "function" ? loadWrap() : null) ||
     {};
 
   const num = (n, def = 0) => (typeof n === "number" && !isNaN(n) ? n : def);
@@ -103,76 +101,86 @@ async function generateShareCard() {
     return [l1, l2];
   };
 
-  // Poster header
-  ctx.fillStyle = "#0E0E10";
-  ctx.font = `700 30px ${bodyFont}`;
-  ctx.fillText("NAVIDROME WRAPPED", M, 70);
+  // Header
+  ctx.fillStyle = "#D2F865";
+  ctx.font = `700 28px ${bodyFont}`;
+  ctx.fillText("NAVIDROME WRAPPED", M, 84);
 
   const userTitle = `${s.username || "My"} Wrapped`;
-  const titleSize = fitText(userTitle, W - M * 2, 92, 46, "800", displayFont);
+  const titleSize = fitText(userTitle, W - M * 2, 88, 44, "800", displayFont);
+  ctx.fillStyle = "#F5F5F7";
   ctx.font = `800 ${titleSize}px ${displayFont}`;
-  ctx.fillText(userTitle, M, 130);
+  ctx.fillText(userTitle, M, 140);
 
-  ctx.font = `500 32px ${bodyFont}`;
+  ctx.fillStyle = "#A1A1AA";
+  ctx.font = `500 30px ${bodyFont}`;
   ctx.fillText(`All-Time Listening Summary (${s.generatedAt || new Date().toLocaleDateString()})`, M, 260);
+
+  ctx.fillStyle = "#26262E";
+  ctx.fillRect(M, 336, W - M * 2, 2);
 
   // Top row: Plays + Listening Time
   const COL_W = (W - M * 2 - 32) / 2;
-  const topRowY = 428;
+  const topRowY = 384;
   const metricH = 250;
 
   // Card 1: Plays
-  roundRect(M, topRowY, COL_W, metricH, 24);
-  ctx.fillStyle = "#17171C";
+  roundRect(M, topRowY, COL_W, metricH, 20);
+  ctx.fillStyle = "#141418";
   ctx.fill();
-  ctx.strokeStyle = "#2E2E38";
+  ctx.strokeStyle = "#26262E";
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = "#B8B8C2";
-  ctx.font = `700 28px ${bodyFont}`;
+  ctx.fillStyle = "#A1A1AA";
+  ctx.font = `700 26px ${bodyFont}`;
   ctx.fillText("TOTAL PLAYS", M + 36, topRowY + 36);
 
   const playsText = plays.toLocaleString();
-  const playsSize = fitText(playsText, COL_W - 72, 76, 40, "800", displayFont);
-  ctx.fillStyle = "#F7F6F2";
+  const playsSize = fitText(playsText, COL_W - 72, 74, 40, "800", displayFont);
+  ctx.fillStyle = "#F5F5F7";
   ctx.font = `800 ${playsSize}px ${displayFont}`;
   ctx.fillText(playsText, M + 36, topRowY + 95);
 
-  ctx.fillStyle = "#A8A8B3";
+  ctx.fillStyle = "#A1A1AA";
   ctx.font = `500 28px ${bodyFont}`;
   ctx.fillText("tracks spun", M + 36, topRowY + 188);
 
   // Card 2: Listening Time
   const col2X = M + COL_W + 32;
-  roundRect(col2X, topRowY, COL_W, metricH, 24);
-  ctx.fillStyle = "#FF4D2E";
+  roundRect(col2X, topRowY, COL_W, metricH, 20);
+  ctx.fillStyle = "#141418";
   ctx.fill();
+  ctx.strokeStyle = "#D2F865";
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
-  ctx.fillStyle = "#0E0E10";
-  ctx.font = `700 28px ${bodyFont}`;
+  ctx.fillStyle = "#A1A1AA";
+  ctx.font = `700 26px ${bodyFont}`;
   ctx.fillText("LISTENING TIME", col2X + 36, topRowY + 36);
 
-  const minSize = fitText(listeningMinutes, COL_W - 72, 62, 34, "800", displayFont);
+  const minSize = fitText(listeningMinutes, COL_W - 72, 60, 34, "800", displayFont);
+  ctx.fillStyle = "#D2F865";
   ctx.font = `800 ${minSize}px ${displayFont}`;
   ctx.fillText(listeningMinutes, col2X + 36, topRowY + 98);
 
-  ctx.font = `700 30px ${bodyFont}`;
+  ctx.fillStyle = "#F5F5F7";
+  ctx.font = `600 28px ${bodyFont}`;
   ctx.fillText(listeningFormatted, col2X + 36, topRowY + 186);
 
-  // Featured #1 Artist Card with portrait or monogram
+  // Featured #1 Artist Card
   let y = topRowY + metricH + 36;
   const artCardH = 300;
-  roundRect(M, y, W - M * 2, artCardH, 24);
-  ctx.fillStyle = "#17171C";
+  roundRect(M, y, W - M * 2, artCardH, 20);
+  ctx.fillStyle = "#141418";
   ctx.fill();
-  ctx.strokeStyle = "#D2F865";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#26262E";
+  ctx.lineWidth = 2;
   ctx.stroke();
 
   const avatarCx = M + 135;
   const avatarCy = y + artCardH / 2;
-  const avatarR = 92;
+  const avatarR = 90;
 
   let drewPhoto = false;
   if (topArtImageUrl) {
@@ -208,66 +216,66 @@ async function generateShareCard() {
     ctx.fillStyle = avColors.bg;
     ctx.fill();
     ctx.fillStyle = avColors.fg;
-    ctx.font = `800 68px ${displayFont}`;
+    ctx.font = `800 66px ${displayFont}`;
     const init = getInitials(topArt);
     const iw = ctx.measureText(init).width;
-    ctx.fillText(init, avatarCx - iw / 2, avatarCy - 36);
+    ctx.fillText(init, avatarCx - iw / 2, avatarCy - 35);
   }
 
   const artTextX = M + 265;
   const artMaxW = W - M - 40 - artTextX;
-  ctx.fillStyle = "#D2F865";
-  ctx.font = `700 28px ${bodyFont}`;
+  ctx.fillStyle = "#FF7A63";
+  ctx.font = `700 26px ${bodyFont}`;
   ctx.fillText("#1 ARTIST", artTextX, y + 48);
 
-  const artNameSize = fitText(topArt, artMaxW, 60, 34, "800", displayFont);
+  const artNameSize = fitText(topArt, artMaxW, 58, 34, "800", displayFont);
   const [artL1, artL2] = breakLines(topArt, artMaxW, artNameSize, displayFont);
-  ctx.fillStyle = "#F7F6F2";
+  ctx.fillStyle = "#F5F5F7";
   ctx.font = `800 ${artNameSize}px ${displayFont}`;
   ctx.fillText(artL1, artTextX, y + 98);
   if (artL2) {
     ctx.fillText(artL2, artTextX, y + 98 + artNameSize * 1.15);
   }
 
-  ctx.fillStyle = "#B8B8C2";
-  ctx.font = `500 32px ${bodyFont}`;
+  ctx.fillStyle = "#A1A1AA";
+  ctx.font = `500 30px ${bodyFont}`;
   ctx.fillText(`${artPlays.toLocaleString()} plays`, artTextX, y + 224);
 
   // Remaining Top Rows
   y += artCardH + 32;
-  const rowH = 230;
+  const rowH = 236;
   const rows = [
-    { label: "TOP ALBUM", name: topAlb, plays: albPlays, accent: "#2B59FF" },
-    { label: "TOP TRACK", name: topSongTitle, plays: topSongPlays, accent: "#FFB800" },
+    { label: "TOP ALBUM", name: topAlb, plays: albPlays, accent: "#60A5FA" },
+    { label: "TOP TRACK", name: topSongTitle, plays: topSongPlays, accent: "#FBBF24" },
     { label: "TOP GENRE", name: topGen, plays: genPlays, accent: "#D2F865" },
   ];
 
   rows.forEach((row) => {
-    roundRect(M, y, W - M * 2, rowH, 24);
-    ctx.fillStyle = "#17171C";
+    roundRect(M, y, W - M * 2, rowH, 20);
+    ctx.fillStyle = "#141418";
     ctx.fill();
-    ctx.strokeStyle = "#2E2E38";
+    ctx.strokeStyle = "#26262E";
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.fillStyle = row.accent;
-    ctx.fillRect(M, y + 28, 10, rowH - 56);
+    ctx.fillRect(M, y + 32, 6, rowH - 64);
 
-    ctx.fillStyle = "#B8B8C2";
+    ctx.fillStyle = "#A1A1AA";
     ctx.font = `700 26px ${bodyFont}`;
     ctx.fillText(row.label, M + 42, y + 34);
 
     const rowMaxW = W - M * 2 - 84;
-    const fSize = fitText(row.name, rowMaxW, 54, 30, "800", displayFont);
+    const fSize = fitText(row.name, rowMaxW, 52, 30, "800", displayFont);
     const [l1, l2] = breakLines(row.name, rowMaxW, fSize, displayFont);
-    ctx.fillStyle = "#F7F6F2";
+    ctx.fillStyle = "#F5F5F7";
     ctx.font = `800 ${fSize}px ${displayFont}`;
-    ctx.fillText(l1, M + 42, y + 80);
+    ctx.fillText(l1, M + 42, y + 82);
     if (l2) {
-      ctx.fillText(l2, M + 42, y + 80 + fSize * 1.12);
+      ctx.fillText(l2, M + 42, y + 82 + fSize * 1.12);
     }
 
-    ctx.fillStyle = "#A8A8B3";
+    ctx.fillStyle = "#A1A1AA";
     ctx.font = `500 28px ${bodyFont}`;
     ctx.fillText(`${row.plays.toLocaleString()} plays`, M + 42, y + rowH - 56);
 
@@ -275,9 +283,9 @@ async function generateShareCard() {
   });
 
   // Footer
-  ctx.fillStyle = "#A8A8B3";
+  ctx.fillStyle = "#A1A1AA";
   ctx.font = `500 26px ${bodyFont}`;
-  ctx.fillText("Generated locally with Navidrome Wrapped", M, H - 90);
+  ctx.fillText("Generated locally with Navidrome Wrapped", M, H - 84);
 
   return new Promise((res) => canvas.toBlob(res, "image/png", 0.95));
 }

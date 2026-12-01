@@ -9,8 +9,8 @@ class WrappedDisplay {
     this.touchStartX = null;
     this.touchStartY = null;
     this.colors = {
-      genre: ["#0E0E10", "#2B59FF", "#FF4D2E", "#1E40AF", "#7C2D12", "#374151"],
-      decade: ["#0E0E10", "#1E40AF", "#2B59FF", "#FF4D2E", "#7C2D12", "#374151"],
+      genre: ["#D2F865", "#60A5FA", "#FF7A63", "#FBBF24", "#C084FC", "#94A3B8"],
+      decade: ["#60A5FA", "#D2F865", "#FBBF24", "#FF7A63", "#C084FC", "#94A3B8"],
     };
 
     this._onKeyDown = this._handleKeyDown.bind(this);

@@ -17,16 +17,16 @@ class NavidromeWrappedApp {
     } else {
       document
         .getElementById("generateBtn")
-        .addEventListener("click", () => this.generateWrapped());
+        ?.addEventListener("click", () => this.generateWrapped());
     }
 
     document
       .getElementById("viewWrappedBtn")
-      .addEventListener("click", () => this.showWrapped());
+      ?.addEventListener("click", () => this.showWrapped());
 
     document
       .getElementById("retryBtn")
-      .addEventListener("click", () => this.showLogin());
+      ?.addEventListener("click", () => this.showLogin());
   }
 
   validateInputs(serverUrl, username, password) {
@@ -137,22 +137,30 @@ class NavidromeWrappedApp {
   }
 
   showWrapped() {
-    const data = this.stats || (typeof cached !== "undefined" ? cached : null);
+    const data = this.stats || (typeof loadWrap === "function" ? loadWrap() : null);
     if (!data) {
       this.showLogin();
       return;
     }
 
-    document.getElementById("loginView").style.display = "none";
-    document.getElementById("wrappedView").style.display = "block";
-    this.currentView = "wrapped";
+    try {
+      if (this.wrappedDisplay) {
+        this.wrappedDisplay.destroy();
+        this.wrappedDisplay = null;
+      }
 
-    if (this.wrappedDisplay) {
-      this.wrappedDisplay.destroy();
-      this.wrappedDisplay = null;
+      this.wrappedDisplay = new WrappedDisplay(data, () => this.showLogin());
+      document.getElementById("loginView").style.display = "none";
+      document.getElementById("wrappedView").style.display = "block";
+      this.currentView = "wrapped";
+    } catch (error) {
+      localStorage.removeItem("navidrome_wrapped");
+      this.showLogin();
+      this.showError(
+        "Could Not Open Wrapped",
+        "Your saved session data was incompatible or corrupted. Please generate your Wrapped again."
+      );
     }
-
-    this.wrappedDisplay = new WrappedDisplay(data, () => this.showLogin());
   }
 
   showLogin() {
