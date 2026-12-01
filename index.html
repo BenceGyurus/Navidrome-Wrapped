@@ -4,127 +4,199 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Navidrome Wrapped</title>
+    <meta name="theme-color" content="#0E0E10" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap"
+    />
     <link rel="stylesheet" href="styles/main.css" />
     <link rel="stylesheet" href="styles/responsive.css" />
-    <link rel="manifest" href="manifest.json">
-    <link rel="icon" href="icons/android/android-launchericon-192-192.png" sizes="192x192">
-    <meta name="theme-color" content="#667eea">
-
+    <link rel="manifest" href="manifest.json" />
+    <link
+      rel="icon"
+      href="icons/android/android-launchericon-192-192.png"
+      sizes="192x192"
+    />
   </head>
   <body>
-    <!-- Login View -->
-    <div id="loginView" class="login-view">
-      <div class="container">
-        <header>
-          <h1>🎵 Navidrome Wrapped</h1>
-          <p class="subtitle">
-            Connect to your server to generate your all-time music statistics
-          </p>
-        </header>
-
-        <div id="resultsSection" class="results-section" style="display: none">
-          <div class="success-message">
-            <div class="success-icon">✅</div>
-            <p>Your All-Time Navidrome Wrapped is ready!</p>
-            <p>
-              <strong
-                >Click below to view your personalized wrapped
-                experience.</strong
-              >
+    <main>
+      <!-- Login View -->
+      <div id="loginView" class="login-view">
+        <div class="container">
+          <header class="login-header">
+            <div class="brand-mark" aria-hidden="true">NW</div>
+            <h1>Navidrome Wrapped</h1>
+            <p class="subtitle">
+              Connect to your server to turn your all-time plays, genres, and
+              artists into an interactive music recap.
             </p>
-          </div>
-          <br />
+          </header>
 
-          <div style="margin-top: var(--sp-sm)">
+          <section
+            id="resultsSection"
+            class="results-section"
+            style="display: none"
+            aria-live="polite"
+          >
+            <div class="success-message">
+              <h2>Your Wrapped is ready</h2>
+              <p>Open your personalized story deck to explore your listening history.</p>
+              <div class="quick-stats" id="quickStats"></div>
+              <button
+                id="viewWrappedBtn"
+                type="button"
+                class="generate-btn cta-ready"
+              >
+                Open Wrapped Story
+              </button>
+            </div>
+          </section>
+
+          <section
+            id="errorSection"
+            class="error-section"
+            style="display: none"
+            role="alert"
+          >
+            <div class="error-message">
+              <h2 id="errorTitle">Connection Failed</h2>
+              <p id="errorMessage"></p>
+              <button id="retryBtn" type="button" class="secondary-btn">
+                Try Again
+              </button>
+            </div>
+          </section>
+
+          <section class="form-section" aria-labelledby="connectionHeading">
+            <h2 id="connectionHeading" class="panel-heading">
+              Server Connection
+            </h2>
+            <form id="loginForm" novalidate>
+              <div class="form-group">
+                <label for="serverUrl">Server URL</label>
+                <input
+                  type="url"
+                  id="serverUrl"
+                  name="serverUrl"
+                  autocomplete="url"
+                  inputmode="url"
+                  placeholder="https://music.example.com"
+                  required
+                />
+                <small>Include http:// or https://</small>
+              </div>
+              <div class="form-group">
+                <label for="username">Username</label>
+                <input
+                  type="text"
+                  id="username"
+                  name="username"
+                  autocomplete="username"
+                  placeholder="Your Navidrome username"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  autocomplete="current-password"
+                  placeholder="Your Navidrome password"
+                  required
+                />
+              </div>
+
+              <div class="form-actions">
+                <button id="generateBtn" type="submit" class="generate-btn">
+                  <span class="btn-text">Generate All-Time Wrapped</span>
+                  <span class="btn-loading" style="display: none">
+                    <span class="progress-bar" aria-hidden="true">
+                      <span class="progress-fill" id="progressFill"></span>
+                    </span>
+                    <span class="progress-info">
+                      <span class="progress-percent" id="progressPercent">0%</span>
+                      <span class="progress-message" id="progressMessage"
+                        >Starting...</span
+                      >
+                    </span>
+                    <span class="progress-details" id="progressDetails"></span>
+                  </span>
+                </button>
+                <button id="demoBtn" type="button" class="secondary-btn">
+                  Preview Demo Library
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <footer class="info-section">
+            <h2 class="info-heading">Local Processing &amp; Privacy</h2>
+            <p>
+              Everything runs in your browser. Credentials are salted and
+              hashed with Subsonic MD5 tokens directly to your Navidrome server
+              and are never stored or sent anywhere else.
+            </p>
+          </footer>
+        </div>
+      </div>
+
+      <!-- Wrapped View -->
+      <div
+        id="wrappedView"
+        class="wrapped-view"
+        aria-label="Navidrome Wrapped Story"
+      >
+        <div class="wrapped-container">
+          <header class="story-topbar">
+            <div
+              id="storyProgress"
+              class="story-progress"
+              role="tablist"
+              aria-label="Wrapped chapters"
+            ></div>
+            <div class="story-controls">
+              <span id="slideCounter" class="story-counter" aria-live="polite"
+                >1 / 8</span
+              >
+              <button
+                id="closeWrappedBtn"
+                type="button"
+                class="story-close-btn"
+                aria-label="Back to login"
+              >
+                ×
+              </button>
+            </div>
+          </header>
+
+          <div id="wrappedContent"></div>
+
+          <nav class="navigation" aria-label="Slide navigation">
             <button
-              id="viewWrappedBtn"
-              class="generate-btn"
-              style="background: var(--mint); text-shadow: 0px 0px 1px black"
+              id="prevBtn"
+              type="button"
+              class="nav-btn"
+              aria-label="Previous slide"
+              disabled
             >
-              🎵 View Your Wrapped
+              Prev
             </button>
-          </div>
-          <div class="quick-stats" id="quickStats"></div>
-        </div>
-
-        <div id="errorSection" class="error-section" style="display: none">
-          <div class="error-message">
-            <div class="error-icon">❌</div>
-            <h3 id="errorTitle">Connection Failed</h3>
-            <p id="errorMessage"></p>
-            <button id="retryBtn" class="secondary-btn">Try Again</button>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <h2 style="font-size: var(--fs-2xl); margin-bottom: var(--sp-lg)">
-            Server Connection
-          </h2>
-          <div class="form-group">
-            <label for="serverUrl">Server URL</label>
-            <input
-              type="url"
-              id="serverUrl"
-              placeholder="https://your-navidrome-server.com"
-            />
-            <small>Include http:// or https://</small>
-          </div>
-          <div class="form-group">
-            <label for="username">Username</label>
-            <input type="text" id="username" placeholder="Username" />
-          </div>
-          <div class="form-group">
-            <label for="password">Password</label>
-            <input type="password" id="password" placeholder="Password" />
-          </div>
-
-          <button id="generateBtn" class="generate-btn">
-            <span class="btn-text">Generate All-Time Wrapped</span>
-            <span class="btn-loading" style="display: none">
-              <div class="progress-bar">
-                <div class="progress-fill" id="progressFill"></div>
-              </div>
-              <div class="progress-info">
-                <span class="progress-percent" id="progressPercent">0%</span>
-                <span class="progress-message" id="progressMessage"
-                  >Starting…</span
-                >
-              </div>
-              <div class="progress-details" id="progressDetails"></div>
-            </span>
-          </button>
-          <button id="demoBtn" class="secondary-btn">
-            🎭 Try Demo with Sample Data
-          </button>
-        </div>
-
-        <div class="info-section">
-          <h3 style="font-size: var(--fs-xl); margin-bottom: var(--sp-md)">
-            About
-          </h3>
-          <p>
-            This tool connects to your Navidrome server and generates
-            Spotify-Wrapped-like statistics about your all-time music listening
-            habits.
-          </p>
-          <p>
-            <strong>Note:</strong> Your credentials are processed locally and
-            never sent to any external server except your Navidrome instance.
-          </p>
+            <button
+              id="nextBtn"
+              type="button"
+              class="nav-btn"
+              aria-label="Next slide"
+            >
+              Next
+            </button>
+          </nav>
         </div>
       </div>
-    </div>
-
-    <!-- Wrapped View -->
-    <div id="wrappedView" class="wrapped-view">
-      <div class="wrapped-container">
-        <div id="wrappedContent"></div>
-        <div class="navigation">
-          <button id="prevBtn" class="nav-btn" disabled>←</button>
-          <button id="nextBtn" class="nav-btn">→</button>
-        </div>
-      </div>
-    </div>
+    </main>
 
     <script src="scripts/md5.js"></script>
     <script src="scripts/utils.js"></script>

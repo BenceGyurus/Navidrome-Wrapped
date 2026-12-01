@@ -1,167 +1,129 @@
-/* ----------  RESPONSIVE  ---------- */
+/* ----------  RESPONSIVE STATES  ---------- */
 
-@media (max-width: 53.75rem) {
-  /* 860 px */
-  /* ===== WRAPPED VIEW ===== */
-  #welcomeStats {
-    grid-template-columns: repeat(2, 1fr);
+/* Tablet & Small Laptop (481px - 900px) */
+@media (max-width: 56.25rem) {
+  .welcome-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts-stack {
+    grid-template-columns: 1fr;
+  }
+
+  .spotlight-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .spotlight-hero {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .spotlight-badge {
+    width: 100%;
+    max-width: max-content;
+  }
+
+  .spotlight-body {
+    flex: 1 1 12rem;
+  }
+
+  .summary-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-notes {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 48rem) {
-  /* ===== GLOBAL LAYOUT ===== */
-  body {
-    padding: var(--sp-sm);
+/* Mobile Phone (<= 600px) */
+@media (max-width: 37.5rem) {
+  .stats-grid.three-up,
+  .rating-cards-horizontal {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-header-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-md);
+  }
+
+  .horizontal-rating-bar-container {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+
+  .horizontal-rating-percentage {
+    text-align: left;
+  }
+
+  .summary-actions {
+    flex-direction: column;
+  }
+
+  .share-button,
+  .summary-reset-btn {
+    width: 100%;
+    flex: none;
+  }
+}
+
+/* Narrow Phone (<= 480px) */
+@media (max-width: 30rem) {
+  .login-view {
+    padding: 0.5rem;
+    align-items: flex-start;
   }
 
   .container {
     border-radius: var(--r-lg);
   }
 
-  /* ===== HEADER ===== */
-  header {
-    padding: var(--sp-xl) var(--sp-md);
+  .story-topbar {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
   }
 
-  header h1 {
-    font-size: var(--fs-3xl);
+  .story-progress {
+    gap: 0.2rem;
   }
 
-  /* ===== CONTENT SECTIONS ===== */
-  .form-section,
-  .results-section,
-  .error-section,
-  .info-section {
-    padding: var(--sp-lg);
+  .wrapped-section {
+    padding: 0.75rem 0.875rem 6.5rem;
   }
 
-  .section-title {
-    font-size: var(--fs-4xl);
-  }
-
-  /* ===== WRAPPED VIEW COMPONENTS ===== */
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  #diversity-stats,
-  #summary-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .top-list-container {
-    grid-template-columns: 1fr;
-    gap: var(--sp-md);
-  }
-
-  .top-item {
-    height: auto;
-    min-height: 6.25rem;
-  }
-
-  .top-item-compact {
-    min-height: 3.75rem;
-  }
-
-  .rating-cards-horizontal {
-    grid-template-columns: 1fr;
-  }
-
-  .rating-horizontal-bar-container {
-    gap: var(--sp-sm);
-  }
-
-  .horizontal-rating-label {
-    min-width: 3.125rem;
-    font-size: var(--fs-xs);
-  }
-
-  .horizontal-rating-bar-wrapper {
-    height: 1.5625rem;
-  }
-
-  .horizontal-rating-percentage {
-    min-width: 2.5rem;
-    font-size: var(--fs-xs);
-  }
-
+  .welcome-grid,
   .summary-highlights {
-    gap: var(--sp-sm);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
   }
 
-  .highlight-card {
-    padding: var(--sp-sm);
+  .spotlight-hero {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .highlight-value {
-    font-size: var(--fs-2xl);
+  .ranked-row,
+  .track-row {
+    padding: 0.65rem 0.75rem;
+    gap: 0.65rem;
   }
 
-  /* ===== NAVIGATION ===== */
+  .artwork-frame.art-sm {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
   .navigation {
-    bottom: var(--sp-sm);
+    gap: 0.65rem;
+    padding-inline: 0.875rem;
   }
 
   .nav-btn {
-    width: 3.125rem;
-    height: 3.125rem;
-    font-size: var(--fs-xl);
-  }
-}
-
-@media (max-width: 30rem) {
-  /* ===== HEADER ===== */
-  header h1 {
-    font-size: var(--fs-2xl);
-  }
-
-  .subtitle {
-    font-size: var(--fs-base);
-  }
-
-  /* ===== CONTENT SECTIONS ===== */
-  .form-section,
-  .results-section,
-  .error-section,
-  .info-section {
-    padding: var(--sp-md);
-  }
-
-  /* ===== WRAPPED VIEW COMPONENTS ===== */
-  #welcomeStats {
-    grid-template-columns: 1fr;
-  }
-
-  .horizontal-rating-bar-container {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--sp-xs);
-  }
-
-  .horizontal-rating-label {
-    text-align: left;
-    min-width: auto;
-  }
-
-  .horizontal-rating-bar-wrapper {
-    height: 1.25rem;
-  }
-
-  .horizontal-rating-percentage {
-    text-align: left;
-    min-width: auto;
-  }
-
-  .compact-name {
-    font-size: var(--fs-sm);
-  }
-
-  .compact-detail {
-    font-size: var(--fs-xs);
-  }
-
-  .compact-plays {
-    font-size: var(--fs-xs);
-    min-width: 3rem;
+    flex: 1;
+    min-width: 0;
   }
 }

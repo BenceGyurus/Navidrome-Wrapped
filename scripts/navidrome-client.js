@@ -1,4 +1,6 @@
 // Client-side Navidrome API client
+const LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f";
+
 class ClientSideND {
   constructor(url, user, pass) {
     this.root = url.replace(/\/$/, "");
@@ -15,10 +17,9 @@ class ClientSideND {
       .slice(0, len);
   }
 
-  async _req(end, params = {}) {
+  _buildUrl(end, params = {}) {
     const salt = this._rand();
     const token = md5(this.pass + salt);
-
     const queryParams = new URLSearchParams({
       u: this.user,
       t: token,
@@ -28,9 +29,12 @@ class ClientSideND {
       f: "json",
       ...params,
     });
+    return `${this.base}/${end}?${queryParams}`;
+  }
 
+  async _req(end, params = {}) {
     try {
-      const response = await fetch(`${this.base}/${end}?${queryParams}`, {
+      const response = await fetch(this._buildUrl(end, params), {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -46,41 +50,149 @@ class ClientSideND {
         ? data["subsonic-response"]
         : null;
     } catch (error) {
-      console.error("API request failed:", error);
       return null;
     }
   }
 
-  // Format duration helper
+  async _fetchCoverAsDataUrl(coverArtId, size = 300) {
+    if (!coverArtId) return null;
+    try {
+      const url = this._buildUrl("getCoverArt", {
+        id: String(coverArtId),
+        size: String(size),
+      });
+      const response = await fetch(url, { method: "GET" });
+      if (!response.ok) return null;
+      const contentType = (response.headers.get("content-type") || "").toLowerCase();
+      if (!contentType.startsWith("image/")) return null;
+
+      const blob = await response.blob();
+      if (!blob || blob.size === 0) return null;
+
+      const maxDim = 256;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+
+      if (typeof createImageBitmap === "function") {
+        const bitmap = await createImageBitmap(blob);
+        try {
+          const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        } finally {
+          bitmap.close();
+        }
+      } else {
+        const objUrl = URL.createObjectURL(blob);
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = objUrl;
+          });
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      }
+
+      return canvas.toDataURL("image/jpeg", 0.82);
+    } catch {
+      return null;
+    }
+  }
+
+  _isValidExternalArtistImage(url) {
+    const safe = sanitizeImageUrl(url);
+    if (!safe) return "";
+    if (safe.toLowerCase().includes(LASTFM_PLACEHOLDER_HASH)) return "";
+    return safe;
+  }
+
+  async _fetchArtistImage(artistId, fallbackAlbumCoverId) {
+    if (artistId) {
+      const infoRes = await this._req("getArtistInfo2", { id: artistId });
+      const info = infoRes?.artistInfo2;
+      if (info) {
+        const candidate =
+          this._isValidExternalArtistImage(info.largeImageUrl) ||
+          this._isValidExternalArtistImage(info.mediumImageUrl) ||
+          this._isValidExternalArtistImage(info.smallImageUrl);
+        if (candidate) {
+          return { imageUrl: candidate, imageType: "artist" };
+        }
+      }
+
+      const artistRes = await this._req("getArtist", { id: artistId });
+      const artistCover = artistRes?.artist?.coverArt;
+      if (artistCover) {
+        const dataUrl = await this._fetchCoverAsDataUrl(artistCover, 300);
+        if (dataUrl) return { imageUrl: dataUrl, imageType: "artist" };
+      }
+
+      const prefixedId = String(artistId).startsWith("ar-")
+        ? String(artistId)
+        : `ar-${artistId}`;
+      const arDataUrl = await this._fetchCoverAsDataUrl(prefixedId, 300);
+      if (arDataUrl) return { imageUrl: arDataUrl, imageType: "artist" };
+    }
+
+    if (fallbackAlbumCoverId) {
+      const albDataUrl = await this._fetchCoverAsDataUrl(fallbackAlbumCoverId, 300);
+      if (albDataUrl) return { imageUrl: albDataUrl, imageType: "album" };
+    }
+
+    return { imageUrl: null, imageType: "none" };
+  }
+
+  async _runBatch(items, worker, concurrency = 4) {
+    const queue = [...items];
+    const runners = Array.from(
+      { length: Math.min(concurrency, queue.length) },
+      async () => {
+        while (queue.length > 0) {
+          const item = queue.shift();
+          await worker(item);
+        }
+      }
+    );
+    await Promise.allSettled(runners);
+  }
+
   fmtDur(s) {
-    if (s < 60) return `${s}s`;
-    const m = Math.floor(s / 60);
-    if (s < 3600) return `${m}m`;
-    const h = Math.floor(m / 60);
-    const d = Math.floor(h / 24);
-    return d ? `${d}d ${h % 24}h` : `${h}h ${m % 60}m`;
+    return formatListeningTime(s);
   }
 
   async stats(progressCallback = () => {}) {
-    const albums = [],
-      songs = [],
-      artistPlays = new Map(),
-      artistIdToName = new Map();
-    let offset = 0,
-      totalPlays = 0,
-      totalSec = 0,
-      rated = 0,
-      ratingSum = 0;
+    const albums = [];
+    const songs = [];
+    const seenAlbumIds = new Set();
+    const seenSongIds = new Set();
+    const artistPlays = new Map();
+    const artistIdToName = new Map();
+    const artistTopCover = new Map();
+    const artistPrimaryId = new Map();
+
+    let offset = 0;
+    let totalPlays = 0;
+    let totalSec = 0;
+    let rated = 0;
+    let ratingSum = 0;
     let oldestDate = Infinity;
     let oldestSong = null;
     let totalBitrate = 0;
     let bitrateCount = 0;
     let totalDuration = 0;
     let numFavorites = 0;
-    let artistIds = new Set();
-    let artistsListened = new Set();
+    const artistIds = new Set();
+    const artistsListened = new Set();
 
-    // quality tracking
     let totalQuality = 0;
     let qualityCount = 0;
     let totalQualityWeightedByPlays = 0;
@@ -90,9 +202,9 @@ class ClientSideND {
     function computeQualityScore(s) {
       const suffix = (s.suffix || "").toLowerCase();
       const ct = (s.contentType || "").toLowerCase();
-      const br = s.bitRate || 0; // kbps
-      const sr = s.samplingRate || s.sampleRate || 0; // Hz
-      const bd = s.bitDepth || 0; // bits
+      const br = Number(s.bitRate) || 0;
+      const sr = Number(s.samplingRate || s.sampleRate) || 0;
+      const bd = Number(s.bitDepth) || 0;
 
       const losslessSuffixes = ["flac", "alac", "wav", "aiff", "aif", "ape"];
       const lossySuffixes = ["mp3", "aac", "m4a", "ogg", "opus"];
@@ -111,40 +223,36 @@ class ClientSideND {
         ct.includes("ogg") ||
         ct.includes("opus");
 
-      // Lossless scoring (0-100)
       if (isLossless) {
         losslessCount++;
         if (bd >= 24 && sr >= 96000) {
           hiResCount++;
-          return 100; // true hi-res
+          return 100;
         }
         if (bd >= 24 && sr >= 48000) return 95;
-        if (bd >= 16 && sr >= 44100) return 85; // CD quality
-        return 75; // other lossless / lower sample/depth
+        if (bd >= 16 && sr >= 44100) return 85;
+        return 75;
       }
 
-      // Lossy scoring (0-100)
       if (isLossy) {
-        // bitRate often in kbps for lossy; map to a 0-100-ish scale
         if (br >= 320) return 75;
         if (br >= 256) return 60;
         if (br >= 192) return 45;
         if (br >= 128) return 30;
-        return 15; // low-bitrate lossy
+        return 15;
       }
 
-      // Unknown type fallback: try bitrate then sampling/bitdepth
       if (bd >= 24 && sr >= 96000) {
         hiResCount++;
         return 98;
       }
       if (br >= 320) return 70;
       if (br) return Math.min(70, Math.floor((br / 320) * 70));
-      return 50; // unknown/neutral
+      return 50;
     }
 
     /* fetch all albums */
-    progressCallback(0, "Starting album scan", "albums");
+    progressCallback(5, "Starting album scan", "albums");
     while (true) {
       const batch =
         (
@@ -156,46 +264,54 @@ class ClientSideND {
         )?.albumList2?.album || [];
 
       if (!batch.length) break;
-      albums.push(...batch);
+      for (const albItem of batch) {
+        if (albItem?.id && !seenAlbumIds.has(albItem.id)) {
+          seenAlbumIds.add(albItem.id);
+          albums.push(albItem);
+        }
+      }
       offset += batch.length;
 
       progressCallback(
-        10 + (albums.length / 5000) * 20,
+        Math.min(28, 8 + (albums.length / 5000) * 20),
         `Fetched ${albums.length} albums`,
         "albums"
       );
 
-      // Small delay to prevent overwhelming the server
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 60));
     }
 
     progressCallback(30, `Processing ${albums.length} albums`, "albums");
 
-    /* walk albums → songs */
+    /* walk albums -> songs */
     for (let i = 0; i < albums.length; i++) {
       const alb = (await this._req("getAlbum", { id: albums[i].id }))?.album;
       if (!alb) continue;
 
       for (const s of alb.song || []) {
-        const pc = s.playCount || 0,
-          dur = s.duration || 0,
-          rat = s.userRating || 0,
-          art = s.artist || "",
-          artId = s.artistId || "",
-          gen = s.genre || alb.genre || "",
-          yr = s.year || alb.year || 0;
-        totalBitrate += s.bitRate || 0;
+        const songDedupKey = s.id || `${alb.id}:${s.track || ""}:${s.title || ""}`;
+        if (seenSongIds.has(songDedupKey)) continue;
+        seenSongIds.add(songDedupKey);
+
+        const pc = Number(s.playCount) || 0;
+        const dur = Number(s.duration) || 0;
+        const rat = Number(s.userRating) || 0;
+        const art = s.displayArtist || s.artist || alb.artist || "Unknown Artist";
+        const artId = s.artistId || alb.artistId || "";
+        const gen = s.genre || alb.genre || "";
+        const yr = Number(s.year || alb.year) || 0;
+        const coverId = s.coverArt || alb.coverArt || albums[i].coverArt || "";
+
+        totalBitrate += Number(s.bitRate) || 0;
         bitrateCount += s.bitRate ? 1 : 0;
         totalDuration += dur;
         numFavorites += s.starred ? 1 : 0;
 
-        // compute quality for this song
         const q = computeQualityScore(s);
         totalQuality += q;
         qualityCount += 1;
         totalQualityWeightedByPlays += q * (pc || 1);
 
-        // oldest song
         if (s.played) {
           const playedMS = new Date(s.played).getTime();
           if (!isNaN(playedMS) && playedMS < oldestDate) {
@@ -204,7 +320,7 @@ class ClientSideND {
               title: s.title || "Unknown",
               artist: art,
               album: alb.name || "",
-              playedDate: s.played.slice(0, 10),
+              playedDate: String(s.played).slice(0, 10),
             };
           }
         }
@@ -214,29 +330,36 @@ class ClientSideND {
             ? s.artists
             : [
                 {
-                  id: s.artistId || "",
-                  name: s.displayArtist || s.artist || "",
+                  id: artId,
+                  name: art,
                 },
               ];
-        /* walk artists for this song */
+
         artistsArr.forEach((ar) => {
-          const id = ar.id || ar.name; // fallback to name if id missing
+          const id = ar.id || ar.name;
           const name = ar.name || "Unknown";
-          if (id) artistIdToName.set(id, name); // keep lookup map filled
+          if (id) {
+            artistIdToName.set(id, name);
+            if (ar.id) artistPrimaryId.set(id, ar.id);
+          }
           artistIds.add(id);
           if (pc > 0) {
             artistsListened.add(id);
-          }
-
-          /* accumulate plays for THIS artist entry */
-          if (pc) {
             artistPlays.set(id, (artistPlays.get(id) || 0) + pc);
+          }
+          if (coverId) {
+            const prevCover = artistTopCover.get(id);
+            if (!prevCover || pc > prevCover.plays) {
+              artistTopCover.set(id, { coverId, plays: pc });
+            }
           }
         });
 
-        /* store song for later functions (top lists, etc.) */
         songs.push({
+          id: s.id || songDedupKey,
           title: s.title || "",
+          artist: art,
+          artistId: artistsArr[0]?.id || artId,
           artists: artistsArr,
           duration: dur,
           plays: pc,
@@ -245,33 +368,33 @@ class ClientSideND {
           year: yr,
           album: alb.name || "",
           albumId: alb.id,
+          coverArt: coverId,
           qualityScore: Math.round(q),
         });
 
-        if (pc) {
+        if (pc > 0) {
           totalPlays += pc;
           totalSec += dur * pc;
         }
 
-        if (rat) {
+        if (rat > 0) {
           rated++;
           ratingSum += rat;
         }
       }
-      // Update progress every 50 albums
-      if (i % 50 === 0) {
+
+      if (i % 25 === 0) {
         progressCallback(
-          30 + (i / albums.length) * 60,
-          `Album ${i}/${albums.length}`,
+          30 + (i / Math.max(albums.length, 1)) * 58,
+          `Scanning album ${i + 1}/${albums.length}`,
           "albums"
         );
       }
 
-      // Small delay to prevent overwhelming the server
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 35));
     }
 
-    const avgBitrate = totalBitrate / bitrateCount || 0;
+    const avgBitrate = bitrateCount ? totalBitrate / bitrateCount : 0;
     const avgQuality = qualityCount ? totalQuality / qualityCount : 0;
     const avgQualityByPlays =
       totalPlays > 0 ? totalQualityWeightedByPlays / totalPlays : avgQuality;
@@ -280,7 +403,7 @@ class ClientSideND {
       : 0;
     const percentHiRes = qualityCount ? (hiResCount / qualityCount) * 100 : 0;
 
-    progressCallback(90, "Building final objects", "wrap");
+    progressCallback(90, "Fetching artist photos & artwork", "artwork");
 
     /* top lists */
     const topArtists = [...artistPlays.entries()]
@@ -290,61 +413,114 @@ class ClientSideND {
           (artistIdToName.get(k) || k).toLowerCase() !== "various artists"
       )
       .slice(0, 10)
-      .map(([k, v]) => [artistIdToName.get(k) || k, v]);
+      .map(([k, v]) => ({
+        id: artistPrimaryId.get(k) || (artistIdToName.get(k) === k ? "" : k),
+        name: artistIdToName.get(k) || k,
+        plays: v,
+        imageUrl: null,
+        imageType: "none",
+        fallbackCoverArt: artistTopCover.get(k)?.coverId || "",
+      }));
 
     const topSongs = songs
-      .filter((x) => x.plays)
+      .filter((x) => x.plays > 0)
       .sort((a, b) => b.plays - a.plays)
       .slice(0, 10)
-      .map((s) => ({ title: s.title, artists: s.artists, plays: s.plays }));
+      .map((s) => ({
+        title: s.title,
+        artists: s.artists,
+        plays: s.plays,
+        coverArt: s.coverArt || "",
+        imageUrl: null,
+      }));
 
     const topAlbums = albums
-      .filter((a) => a.playCount)
-      .sort((a, b) => b.playCount - a.playCount)
+      .filter((a) => (Number(a.playCount) || 0) > 0)
+      .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0))
       .slice(0, 10)
       .map((a) => ({
         name: a.name,
-        artists: a.artists || "Unknown",
-        playCount: a.playCount,
+        artists: Array.isArray(a.artists) && a.artists.length
+          ? a.artists
+          : [{ name: a.artist || "Unknown Artist" }],
+        playCount: Number(a.playCount) || 0,
         id: a.id,
+        coverArt: a.coverArt || "",
+        imageUrl: null,
       }));
+
+    // Fetch artist photos and top album/song covers concurrently without blocking on failures
+    await this._runBatch(
+      topArtists,
+      async (artist) => {
+        const res = await this._fetchArtistImage(
+          artist.id,
+          artist.fallbackCoverArt
+        );
+        artist.imageUrl = res.imageUrl;
+        artist.imageType = res.imageType;
+        delete artist.fallbackCoverArt;
+      },
+      4
+    );
+
+    progressCallback(94, "Fetching album & track artwork", "artwork");
+
+    await this._runBatch(
+      topAlbums.slice(0, 8),
+      async (album) => {
+        if (album.coverArt) {
+          album.imageUrl = await this._fetchCoverAsDataUrl(album.coverArt, 300);
+        }
+      },
+      4
+    );
+
+    await this._runBatch(
+      topSongs.slice(0, 8),
+      async (song) => {
+        if (song.coverArt) {
+          song.imageUrl = await this._fetchCoverAsDataUrl(song.coverArt, 200);
+        }
+      },
+      4
+    );
+
     const topRated = songs
-      .filter((s) => s.rating)
+      .filter((s) => s.rating > 0)
       .sort((a, b) => b.rating - a.rating)
       .slice(0, 5)
       .map((s) => [s.rating, s.title, s.artist]);
 
     /* ----------  genre / decade / deep-dive data  ---------- */
-    const genreSongCounts = {},
-      genrePlayCounts = {},
-      decadeSongCounts = {},
-      decadePlayCounts = {};
+    const genreSongCounts = {};
+    const genrePlayCounts = {};
+    const decadeSongCounts = {};
+    const decadePlayCounts = {};
     const artistSongMap = new Map();
     const artistAlbumSet = new Map();
 
     songs.forEach((s) => {
-      // songs & plays per genre
       if (s.genre) {
         genreSongCounts[s.genre] = (genreSongCounts[s.genre] || 0) + 1;
         genrePlayCounts[s.genre] =
           (genrePlayCounts[s.genre] || 0) + (s.plays || 0);
       }
 
-      // songs & plays per decade
       const dec = s.year ? `${Math.floor(s.year / 10) * 10}s` : "Unknown";
       decadeSongCounts[dec] = (decadeSongCounts[dec] || 0) + 1;
       decadePlayCounts[dec] = (decadePlayCounts[dec] || 0) + (s.plays || 0);
 
-      // collect songs / albums per artist for deep-dive
-      const key = s.artistId || s.artist;
-      if (!artistSongMap.has(key)) artistSongMap.set(key, []);
-      artistSongMap.get(key).push(s);
+      s.artists.forEach((ar) => {
+        const key = ar.name || s.artist;
+        if (!artistSongMap.has(key)) artistSongMap.set(key, []);
+        artistSongMap.get(key).push(s);
 
-      if (!artistAlbumSet.has(key)) artistAlbumSet.set(key, new Set());
-      if (s.albumId) artistAlbumSet.get(key).add(s.albumId);
+        if (!artistAlbumSet.has(key)) artistAlbumSet.set(key, new Set());
+        if (s.albumId) artistAlbumSet.get(key).add(s.albumId);
+      });
     });
 
-    // top lists
     const topGenresByPlays = Object.entries(genrePlayCounts)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
@@ -352,13 +528,11 @@ class ClientSideND {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
 
-    // artist deep-dive
     const deepArtists = [];
     for (let i = 0; i < Math.min(3, topArtists.length); i++) {
-      const [name, plays] = topArtists[i];
-      const key = artistIdToName.get(name) || name;
-      const artistSongs = artistSongMap.get(key) || [];
-      const albums = artistAlbumSet.get(key) || new Set();
+      const { name, plays } = topArtists[i];
+      const artistSongs = artistSongMap.get(name) || [];
+      const albSet = artistAlbumSet.get(name) || new Set();
       const dur = artistSongs.reduce((a, s) => a + (s.duration || 0), 0);
       const listeningTime = artistSongs.reduce(
         (a, s) => a + (s.duration || 0) * (s.plays || 0),
@@ -372,23 +546,21 @@ class ClientSideND {
         name,
         totalPlays: plays,
         totalSongs: artistSongs.length,
-        albumCount: albums.size,
+        albumCount: albSet.size,
         totalDuration: dur,
         listeningTime,
         averageRating: avgRating,
-        topSongs: artistSongs
+        topSongs: [...artistSongs]
           .sort((a, b) => (b.plays || 0) - (a.plays || 0))
           .slice(0, 3)
           .map((s) => [s.title, s.plays || 0]),
       });
     }
 
-    // diversity
     const diversity = artistIds.size
       ? (artistsListened.size / artistIds.size) * 100
       : 0;
 
-    // rating distribution
     const dist = {
       "5_star": 0,
       "4_star": 0,
@@ -408,12 +580,12 @@ class ClientSideND {
 
     progressCallback(100, "Done", "complete");
 
-    const result = {
+    return {
       username: this.user,
       totalSongs: songs.length,
       totalAlbums: albums.length,
       totalArtists: artistIds.size,
-      totalDuration: totalDuration,
+      totalDuration,
       listeningTime: totalSec,
       topArtistsByPlays: topArtists,
       topSongsByPlaycount: topSongs,
@@ -423,7 +595,7 @@ class ClientSideND {
         totalPlays,
         totalRatings: rated,
         averageRating: rated ? ratingSum / rated : 0,
-        listeningTimeBreakdown: { formatted: this.fmtDur(totalSec) },
+        listeningTimeBreakdown: { formatted: formatListeningTime(totalSec) },
         trueArtistDiversity: {
           listened: artistsListened.size,
           total: artistIds.size,
@@ -442,12 +614,14 @@ class ClientSideND {
       genreBreakdown: genreSongCounts,
       decadeBreakdown: decadeSongCounts,
       diversityScore:
-        (1 -
-          [...artistPlays.values()].reduce(
-            (a, p) => a + (p / totalPlays) ** 2,
-            0
-          )) *
-        100,
+        totalPlays > 0
+          ? (1 -
+              [...artistPlays.values()].reduce(
+                (a, p) => a + (p / totalPlays) ** 2,
+                0
+              )) *
+            100
+          : 0,
       deepArtists,
       neglectedTrack: oldestSong,
       qualityScore: Math.round(avgQuality),
@@ -458,7 +632,5 @@ class ClientSideND {
       numFavorites,
       generatedAt: new Date().toLocaleDateString(),
     };
-    console.log("Final stats object:", JSON.parse(JSON.stringify(result)));
-    return result;
   }
 }
