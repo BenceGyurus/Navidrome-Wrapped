@@ -15,6 +15,7 @@
   --ink: #0B0B0D;
 
   --font-display: "Bricolage Grotesque", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-genre: var(--font-display);
   --font-body: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   --sp-xs: 0.25rem;
@@ -102,6 +103,7 @@ select:disabled {
 .container {
   width: 100%;
   max-width: 42rem;
+  margin: 0 auto;
   background: var(--card);
   color: var(--text);
   border-radius: var(--r-xl);
@@ -115,22 +117,6 @@ select:disabled {
   padding: clamp(1.75rem, 4vw, 2.5rem) clamp(1.25rem, 4vw, 2rem) clamp(1.25rem, 3vw, 1.75rem);
   border-bottom: 1px solid var(--border);
   text-align: left;
-}
-
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  background: var(--accent-chartreuse);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1rem;
-  letter-spacing: -0.02em;
-  border-radius: var(--r-sm);
-  margin-bottom: var(--sp-md);
 }
 
 .login-header h1 {
@@ -342,9 +328,9 @@ small {
 
 .quick-stats {
   background: var(--card);
-  border-left: 3px solid var(--accent-blue);
+  border: 1px solid var(--border);
   padding: 0.75rem 1rem;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   margin: var(--sp-md) 0;
   font-size: 0.9375rem;
 }
@@ -430,6 +416,44 @@ small {
 
 .wrapped-view[data-theme="amber-ink"] {
   --chapter-accent: var(--accent-amber);
+}
+
+/* Genre-Dynamic Display Typography */
+.wrapped-view[data-genre-mood="default"] {
+  --font-genre: "Bricolage Grotesque", system-ui, sans-serif;
+}
+
+.wrapped-view[data-genre-mood="rock"] {
+  --font-genre: "Syne", "Bricolage Grotesque", system-ui, sans-serif;
+}
+
+.wrapped-view[data-genre-mood="electronic"] {
+  --font-genre: "Unbounded", "Bricolage Grotesque", system-ui, sans-serif;
+}
+
+.wrapped-view[data-genre-mood="classic"] {
+  --font-genre: "Instrument Serif", Georgia, serif;
+}
+
+.wrapped-view[data-genre-mood="classic"] .hero-display,
+.wrapped-view[data-genre-mood="classic"] .section-title,
+.wrapped-view[data-genre-mood="classic"] .spotlight-name {
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.04;
+}
+
+.wrapped-view[data-genre-mood="classic"] .hero-display {
+  font-size: clamp(2.75rem, 8vw, 5.5rem);
+}
+
+.wrapped-view[data-genre-mood="classic"] .section-title {
+  font-size: clamp(2.25rem, 5.5vw, 3.65rem);
+}
+
+.wrapped-view[data-genre-mood="electronic"] .hero-display,
+.wrapped-view[data-genre-mood="electronic"] .section-title {
+  letter-spacing: -0.04em;
 }
 
 .wrapped-container {
@@ -565,7 +589,7 @@ small {
 }
 
 .hero-display {
-  font-family: var(--font-display);
+  font-family: var(--font-genre);
   font-size: clamp(2.35rem, 7vw, 4.75rem);
   font-weight: 800;
   line-height: 1.02;
@@ -575,7 +599,7 @@ small {
 }
 
 .section-title {
-  font-family: var(--font-display);
+  font-family: var(--font-genre);
   font-size: clamp(1.9rem, 5vw, 3.15rem);
   font-weight: 800;
   line-height: 1.06;
@@ -655,7 +679,7 @@ small {
 }
 
 .giant-stat {
-  font-family: var(--font-display);
+  font-family: var(--font-genre);
   font-size: clamp(3rem, 9vw, 5.75rem);
   font-weight: 800;
   line-height: 0.98;
@@ -876,7 +900,6 @@ small {
 .spotlight-hero {
   background: var(--card);
   border: 1px solid var(--border);
-  border-top: 3px solid var(--chapter-accent);
   border-radius: var(--r-xl);
   padding: clamp(1.25rem, 3vw, 1.85rem);
   display: flex;
@@ -905,7 +928,7 @@ small {
 }
 
 .spotlight-name {
-  font-family: var(--font-display);
+  font-family: var(--font-genre);
   font-size: clamp(1.45rem, 3.2vw, 2.15rem);
   font-weight: 800;
   line-height: 1.12;
@@ -1084,7 +1107,6 @@ small {
   padding: clamp(1.25rem, 3vw, 1.75rem);
   background: var(--card);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent-chartreuse);
   border-radius: var(--r-xl);
 }
 
@@ -1160,7 +1182,6 @@ small {
   padding: 1rem 1.25rem;
   background: var(--card);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent-amber);
   border-radius: var(--r-md);
 }
 
@@ -1273,6 +1294,109 @@ small {
 
 .nav-btn:disabled {
   opacity: 0.35;
+}
+
+/* ----------  SPOTIFY-WRAPPED-STYLE CHOREOGRAPHED ANIMATIONS  ---------- */
+@keyframes revealUp {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes artReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rowCascade {
+  from {
+    opacity: 0;
+    transform: translateY(0.85rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes barGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes segFill {
+  from {
+    transform: scaleX(0.2);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.story-seg.is-active .story-seg-fill {
+  transform-origin: left center;
+  animation: segFill 0.35s var(--ease) both;
+}
+
+.wrapped-section.active .chapter-kicker {
+  animation: revealUp 0.4s var(--ease) both;
+}
+
+.wrapped-section.active .hero-display,
+.wrapped-section.active .section-title {
+  animation: revealUp 0.45s var(--ease) 0.06s both;
+}
+
+.wrapped-section.active .section-subtitle,
+.wrapped-section.active .time-hero-block,
+.wrapped-section.active .giant-stat,
+.wrapped-section.active .diversity-copy,
+.wrapped-section.active .summary-header-card {
+  animation: revealUp 0.5s var(--ease) 0.12s both;
+}
+
+.wrapped-section.active .spotlight-hero {
+  animation: revealUp 0.48s var(--ease) 0.1s both;
+}
+
+.wrapped-section.active .spotlight-hero .artwork-frame,
+.wrapped-section.active .summary-header-card .artwork-frame {
+  animation: artReveal 0.55s var(--ease) 0.16s both;
+}
+
+.wrapped-section.active .ranked-row,
+.wrapped-section.active .track-row,
+.wrapped-section.active .stat-card,
+.wrapped-section.active .highlight-card {
+  animation: rowCascade 0.42s var(--ease) calc(0.14s + var(--row-index, 0) * 45ms) both;
+}
+
+.wrapped-section.active .ranked-bar-fill,
+.wrapped-section.active .horizontal-rating-bar {
+  transform-origin: left center;
+  animation: barGrow 0.65s var(--ease) calc(0.22s + var(--row-index, 0) * 45ms) both;
+}
+
+.wrapped-section.active .chart-bar {
+  transform-origin: left center;
+  animation: barGrow 0.55s var(--ease) 0.18s both;
 }
 
 /* Respect Reduced Motion */

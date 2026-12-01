@@ -170,7 +170,7 @@ class NavidromeWrappedApp {
     }
 
     document.getElementById("wrappedView").style.display = "none";
-    document.getElementById("loginView").style.display = "block";
+    document.getElementById("loginView").style.display = "flex";
     this.currentView = "login";
     this.stats = null;
 

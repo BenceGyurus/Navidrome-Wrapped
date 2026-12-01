@@ -8,6 +8,8 @@ class WrappedDisplay {
     this.sectionMeta = [];
     this.touchStartX = null;
     this.touchStartY = null;
+    this._animFrames = new Set();
+    this.genreMood = this.detectGenreMood();
     this.colors = {
       genre: ["#D2F865", "#60A5FA", "#FF7A63", "#FBBF24", "#C084FC", "#94A3B8"],
       decade: ["#60A5FA", "#D2F865", "#FBBF24", "#FF7A63", "#C084FC", "#94A3B8"],
@@ -27,6 +29,10 @@ class WrappedDisplay {
   }
 
   init() {
+    const wrappedView = document.getElementById("wrappedView");
+    if (wrappedView) {
+      wrappedView.dataset.genreMood = this.genreMood;
+    }
     this.createSections();
     this.render();
     this.renderProgressBar();
@@ -34,7 +40,15 @@ class WrappedDisplay {
     this.showSection(0);
   }
 
+  cancelAnimations() {
+    if (typeof cancelAnimationFrame === "function") {
+      this._animFrames.forEach((id) => cancelAnimationFrame(id));
+    }
+    this._animFrames.clear();
+  }
+
   destroy() {
+    this.cancelAnimations();
     document.removeEventListener("keydown", this._onKeyDown);
 
     const prevBtn = document.getElementById("prevBtn");
@@ -58,6 +72,40 @@ class WrappedDisplay {
       wrappedView.removeEventListener("touchstart", this._onTouchStart);
       wrappedView.removeEventListener("touchend", this._onTouchEnd);
     }
+  }
+
+  detectGenreMood() {
+    const topGenreEntry = this.safeAccess(
+      this.stats,
+      "albumBasedStats.topGenresByPlays[0]",
+      null
+    );
+    const genre = String(
+      Array.isArray(topGenreEntry) ? topGenreEntry[0] : topGenreEntry || ""
+    ).toLowerCase();
+    if (!genre) return "default";
+    if (
+      /\b(rock|metal|punk|grunge|alt|alternative|hardcore|indie rock|post-rock)\b/i.test(
+        genre
+      )
+    ) {
+      return "rock";
+    }
+    if (
+      /\b(electronic|techno|house|hip-hop|hip hop|rap|edm|synth|dnb|drum and bass|trap|trance|dubstep|electro|dance)\b/i.test(
+        genre
+      )
+    ) {
+      return "electronic";
+    }
+    if (
+      /\b(jazz|classical|soul|folk|blues|acoustic|ambient|opera|orchestral|chamber|bossa)\b/i.test(
+        genre
+      )
+    ) {
+      return "classic";
+    }
+    return "default";
   }
 
   exitToLogin() {
@@ -178,19 +226,19 @@ class WrappedDisplay {
             totalSongs === 0
               ? '<div class="empty-state-box"><p>No library data available on this server.</p></div>'
               : `<div class="stats-grid welcome-grid" id="welcomeStats">
-                  <div class="stat-card">
-                    <div class="stat-number">${totalSongs.toLocaleString()}</div>
+                  <div class="stat-card" style="--row-index:0">
+                    <div class="stat-number" data-count-to="${totalSongs}" data-count-decimals="0">${totalSongs.toLocaleString()}</div>
                     <div class="stat-label">Tracks in Library</div>
                   </div>
-                  <div class="stat-card">
-                    <div class="stat-number">${totalAlbums.toLocaleString()}</div>
+                  <div class="stat-card" style="--row-index:1">
+                    <div class="stat-number" data-count-to="${totalAlbums}" data-count-decimals="0">${totalAlbums.toLocaleString()}</div>
                     <div class="stat-label">Albums</div>
                   </div>
-                  <div class="stat-card">
-                    <div class="stat-number">${totalArtists.toLocaleString()}</div>
+                  <div class="stat-card" style="--row-index:2">
+                    <div class="stat-number" data-count-to="${totalArtists}" data-count-decimals="0">${totalArtists.toLocaleString()}</div>
                     <div class="stat-label">Artists</div>
                   </div>
-                  <div class="stat-card">
+                  <div class="stat-card" style="--row-index:3">
                     <div class="stat-number">${escapeHtml(formatListeningTime(totalDuration))}</div>
                     <div class="stat-label">Catalog Runtime</div>
                   </div>
@@ -228,7 +276,7 @@ class WrappedDisplay {
             listeningTime === 0
               ? '<div class="empty-state-box"><p>No listening time recorded yet. Play some tracks in Navidrome to populate this slide.</p></div>'
               : `<div class="time-hero-block">
-                  <div class="giant-stat">${escapeHtml(totalMinutes)}</div>
+                  <div class="giant-stat" data-count-to="${Math.round(listeningTime / 60)}" data-count-decimals="0">${escapeHtml(totalMinutes)}</div>
                   <div class="giant-unit">minutes streamed</div>
                   <div class="time-exact-pill">Exact total: ${escapeHtml(formattedDuration)}</div>
                   <p class="time-narrative">${this.getTimeMessage(listeningTime)}</p>
@@ -384,7 +432,7 @@ class WrappedDisplay {
               const rank = idx + 2;
               const width = Math.max(4, Math.round((artist.plays / maxPlays) * 100));
               return `
-                <li class="ranked-row">
+                <li class="ranked-row" style="--row-index:${idx}">
                   <span class="ranked-num">${String(rank).padStart(2, "0")}</span>
                   ${this.renderArtwork(artist.imageUrl, artist.name, "circle", "art-sm")}
                   <div class="ranked-info">
@@ -450,7 +498,7 @@ class WrappedDisplay {
               const width = Math.max(4, Math.round((plays / maxPlays) * 100));
               const artistLabel = this.normalizeArtistsLabel(album.artists);
               return `
-                <li class="ranked-row">
+                <li class="ranked-row" style="--row-index:${idx}">
                   <span class="ranked-num">${String(rank).padStart(2, "0")}</span>
                   ${this.renderArtwork(album.imageUrl || "", album.name || "Album", "square", "art-sm")}
                   <div class="ranked-info">
@@ -511,7 +559,7 @@ class WrappedDisplay {
             const width = Math.max(4, Math.round((plays / maxPlays) * 100));
             const artistLabel = this.normalizeArtistsLabel(song.artists || song.artist);
             return `
-              <li class="track-row ${rank === 1 ? "is-lead-track" : ""}">
+              <li class="track-row ${rank === 1 ? "is-lead-track" : ""}" style="--row-index:${idx}">
                 <span class="track-num">${String(rank).padStart(2, "0")}</span>
                 ${this.renderArtwork(song.imageUrl || "", song.title || "Track", "square", "art-sm")}
                 <div class="ranked-info">
@@ -547,20 +595,20 @@ class WrappedDisplay {
         <div class="slide-inner">
           <p class="chapter-kicker">Exploration Index</p>
           <h2 class="section-title">Artist Diversity</h2>
-          <div class="giant-stat">${score.toFixed(1)}%</div>
+          <div class="giant-stat" data-count-to="${score.toFixed(1)}" data-count-decimals="1" data-count-suffix="%">${score.toFixed(1)}%</div>
           <p class="diversity-copy">${this.getDiversityMessage(score)}</p>
 
           <div class="stats-grid three-up" id="diversity-stats">
-            <div class="stat-card">
-              <div class="stat-number">${listenedArtists.toLocaleString()}</div>
+            <div class="stat-card" style="--row-index:0">
+              <div class="stat-number" data-count-to="${listenedArtists}" data-count-decimals="0">${listenedArtists.toLocaleString()}</div>
               <div class="stat-label">Artists Played</div>
             </div>
-            <div class="stat-card">
-              <div class="stat-number">${libraryArtists.toLocaleString()}</div>
+            <div class="stat-card" style="--row-index:1">
+              <div class="stat-number" data-count-to="${libraryArtists}" data-count-decimals="0">${libraryArtists.toLocaleString()}</div>
               <div class="stat-label">Artists in Library</div>
             </div>
-            <div class="stat-card">
-              <div class="stat-number">${discoveryRate.toFixed(1)}%</div>
+            <div class="stat-card" style="--row-index:2">
+              <div class="stat-number" data-count-to="${discoveryRate.toFixed(1)}" data-count-decimals="1" data-count-suffix="%">${discoveryRate.toFixed(1)}%</div>
               <div class="stat-label">Catalog Explored</div>
             </div>
           </div>
@@ -595,15 +643,15 @@ class WrappedDisplay {
 
           <div class="rating-horizontal-container">
             <div class="rating-cards-horizontal">
-              <div class="stat-card">
+              <div class="stat-card" style="--row-index:0">
                 <div class="stat-number">${totalRated.toLocaleString()}</div>
                 <div class="stat-label">Rated Tracks</div>
               </div>
-              <div class="stat-card">
+              <div class="stat-card" style="--row-index:1">
                 <div class="stat-number">${unratedSongs.toLocaleString()}</div>
                 <div class="stat-label">Unrated Tracks</div>
               </div>
-              <div class="stat-card">
+              <div class="stat-card" style="--row-index:2">
                 <div class="stat-number">${avgRating.toFixed(1)} / 5</div>
                 <div class="stat-label">Average Rating</div>
               </div>
@@ -631,7 +679,7 @@ class WrappedDisplay {
             const pct = total ? (count / total) * 100 : 0;
             const barWidth = count > 0 ? Math.max(4, pct) : 0;
             return `
-              <div class="horizontal-rating-bar-container">
+              <div class="horizontal-rating-bar-container" style="--row-index:${i}">
                 <div class="horizontal-rating-label">${labels[i]}</div>
                 <div class="horizontal-rating-bar-wrapper">
                   <div class="horizontal-rating-bar ${r === "unrated" ? "is-unrated" : ""}" style="width:${barWidth}%"></div>
@@ -679,14 +727,14 @@ class WrappedDisplay {
 
     const fourthCard = topGenreName
       ? `
-        <div class="highlight-card">
+        <div class="highlight-card" style="--row-index:3">
           <div class="highlight-label">Top Genre</div>
           <div class="highlight-value">${escapeHtml(topGenreName)}</div>
           <div class="highlight-sub">${Number(topGenreEntry[1] || 0).toLocaleString()} plays</div>
         </div>
       `
       : `
-        <div class="highlight-card">
+        <div class="highlight-card" style="--row-index:3">
           <div class="highlight-label">Audio Quality</div>
           <div class="highlight-value">${Number(this.safeAccess(this.stats, "qualityScore", 0))}/100</div>
           <div class="highlight-sub">${Number(this.safeAccess(this.stats, "percentLossless", 0))}% lossless</div>
@@ -729,17 +777,17 @@ class WrappedDisplay {
           </div>
 
           <div class="summary-highlights" id="summary-stats">
-            <div class="highlight-card">
+            <div class="highlight-card" style="--row-index:0">
               <div class="highlight-label">Total Plays</div>
-              <div class="highlight-value">${totalPlays.toLocaleString()}</div>
+              <div class="highlight-value" data-count-to="${totalPlays}" data-count-decimals="0">${totalPlays.toLocaleString()}</div>
               <div class="highlight-sub">tracks spun</div>
             </div>
-            <div class="highlight-card highlight-accent">
+            <div class="highlight-card highlight-accent" style="--row-index:1">
               <div class="highlight-label">Listening Time</div>
-              <div class="highlight-value">${escapeHtml(totalMinutes)} min</div>
+              <div class="highlight-value" data-count-to="${Math.round(listeningTime / 60)}" data-count-decimals="0" data-count-suffix=" min">${escapeHtml(totalMinutes)} min</div>
               <div class="highlight-sub">${escapeHtml(formattedDuration)}</div>
             </div>
-            <div class="highlight-card">
+            <div class="highlight-card" style="--row-index:2">
               <div class="highlight-label">Top Artist</div>
               <div class="highlight-value">${escapeHtml(topArtist ? topArtist.name : "None")}</div>
               <div class="highlight-sub">${topArtist ? `${topArtist.plays.toLocaleString()} plays` : ""}</div>
@@ -991,7 +1039,56 @@ class WrappedDisplay {
     frame.appendChild(span);
   }
 
+  animateActiveNumbers(sectionEl) {
+    if (!sectionEl || typeof requestAnimationFrame !== "function") return;
+    if (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const targets = sectionEl.querySelectorAll("[data-count-to]");
+    if (!targets || !targets.length) return;
+
+    const duration = 650;
+    const start = performance.now();
+
+    targets.forEach((el) => {
+      const target = parseFloat(el.dataset.countTo);
+      const decimals = parseInt(el.dataset.countDecimals || "0", 10);
+      const suffix = el.dataset.countSuffix || "";
+      if (isNaN(target)) return;
+
+      const step = (now) => {
+        const progress = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = target * eased;
+
+        if (decimals > 0) {
+          el.textContent = `${current.toFixed(decimals)}${suffix}`;
+        } else {
+          el.textContent = `${Math.round(current).toLocaleString()}${suffix}`;
+        }
+
+        if (progress < 1) {
+          const frameId = requestAnimationFrame(step);
+          this._animFrames.add(frameId);
+        } else {
+          el.textContent =
+            decimals > 0
+              ? `${target.toFixed(decimals)}${suffix}`
+              : `${Math.round(target).toLocaleString()}${suffix}`;
+        }
+      };
+
+      const frameId = requestAnimationFrame(step);
+      this._animFrames.add(frameId);
+    });
+  }
+
   showSection(index) {
+    this.cancelAnimations();
     const sections = document.querySelectorAll(".wrapped-section");
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
@@ -1003,12 +1100,14 @@ class WrappedDisplay {
     sections.forEach((section) => section.classList.remove("active"));
 
     if (index >= 0 && index < sections.length) {
-      sections[index].classList.add("active");
+      const activeSection = sections[index];
+      activeSection.classList.add("active");
       this.currentSection = index;
 
-      const theme = sections[index].dataset.theme || "ink";
+      const theme = activeSection.dataset.theme || "ink";
       if (wrappedView) {
         wrappedView.dataset.theme = theme;
+        wrappedView.dataset.genreMood = this.genreMood;
         wrappedView.scrollTop = 0;
       }
 
@@ -1029,6 +1128,8 @@ class WrappedDisplay {
         nextBtn.disabled = index === sections.length - 1;
         nextBtn.textContent = index === sections.length - 2 ? "Summary" : "Next";
       }
+
+      this.animateActiveNumbers(activeSection);
     }
   }
 

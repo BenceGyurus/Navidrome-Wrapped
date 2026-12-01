@@ -18,11 +18,9 @@ async function generateShareCard() {
     // Ignore font readiness errors
   }
 
-  // Flat matte dark canvas + thin chartreuse accent top rule
+  // Flat matte dark canvas
   ctx.fillStyle = "#0B0B0D";
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#D2F865";
-  ctx.fillRect(0, 0, W, 12);
 
   const s =
     window.navidromeApp?.stats ||
@@ -259,25 +257,22 @@ async function generateShareCard() {
     ctx.stroke();
 
     ctx.fillStyle = row.accent;
-    ctx.fillRect(M, y + 32, 6, rowH - 64);
-
-    ctx.fillStyle = "#A1A1AA";
     ctx.font = `700 26px ${bodyFont}`;
-    ctx.fillText(row.label, M + 42, y + 34);
+    ctx.fillText(row.label, M + 40, y + 34);
 
-    const rowMaxW = W - M * 2 - 84;
+    const rowMaxW = W - M * 2 - 80;
     const fSize = fitText(row.name, rowMaxW, 52, 30, "800", displayFont);
     const [l1, l2] = breakLines(row.name, rowMaxW, fSize, displayFont);
     ctx.fillStyle = "#F5F5F7";
     ctx.font = `800 ${fSize}px ${displayFont}`;
-    ctx.fillText(l1, M + 42, y + 82);
+    ctx.fillText(l1, M + 40, y + 82);
     if (l2) {
-      ctx.fillText(l2, M + 42, y + 82 + fSize * 1.12);
+      ctx.fillText(l2, M + 40, y + 82 + fSize * 1.12);
     }
 
     ctx.fillStyle = "#A1A1AA";
     ctx.font = `500 28px ${bodyFont}`;
-    ctx.fillText(`${row.plays.toLocaleString()} plays`, M + 42, y + rowH - 56);
+    ctx.fillText(`${row.plays.toLocaleString()} plays`, M + 40, y + rowH - 56);
 
     y += rowH + 28;
   });
